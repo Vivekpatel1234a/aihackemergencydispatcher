@@ -1,0 +1,150 @@
+import random
+import math
+import matplotlib.pyplot as plt
+
+# ------------------------------------------------------
+# Emergency Response Dispatcher (Agent-Based Simulation)
+# ------------------------------------------------------
+
+# -------- Emergency Vehicle Class --------
+class EmergencyVehicle:
+    def __init__(self, vehicle_id, x, y):
+        self.id = vehicle_id      # Unique ID for the vehicle
+        self.x = x                # X-coordinate on the map
+        self.y = y                # Y-coordinate on the map
+        self.available = True     # Whether the vehicle is free or busy
+
+    def distance_to(self, incident):
+        """
+        Calculate Euclidean distance to an incident.
+        Distance formula: sqrt((x1-x2)^2 + (y1-y2)^2)
+        """
+        return math.sqrt((self.x - incident.x)**2 + (self.y - incident.y)**2)
+
+    def move_to(self, x, y):
+        """Move vehicle to new coordinates (incident location)."""
+        self.x = x
+        self.y = y
+
+
+# -------- Incident Class --------
+class Incident:
+    def __init__(self, incident_id, x, y):
+        self.id = incident_id   # ID for the incident
+        self.x = x              # X-coordinate
+        self.y = y              # Y-coordinate
+        self.assigned = False   # Whether a vehicle is assigned
+
+
+# -------- Dispatcher Agent (AI) --------
+class DispatcherAgent:
+    """
+    The agent assigns the nearest available emergency vehicle to each incident.
+    Uses: Greedy Nearest-Neighbor Optimization
+    """
+
+    def assign_vehicle(self, vehicles, incidents):
+        assignments = []        # List of (vehicle_id, incident_id)
+        response_times = []     # Stores distance → Response time
+
+        # Check each incident one-by-one
+        for inc in incidents:
+            if inc.assigned:
+                continue  # Skip if already handled
+            
+            nearest_vehicle = None
+            min_dist = float("inf")  # Start with infinity distance
+
+            # Find the nearest available vehicle
+            for v in vehicles:
+                if v.available:
+                    dist = v.distance_to(inc)
+                    if dist < min_dist:
+                        min_dist = dist
+                        nearest_vehicle = v
+            
+            # If we found a nearest vehicle
+            if nearest_vehicle:
+                nearest_vehicle.available = False   # Mark it busy
+                nearest_vehicle.move_to(inc.x, inc.y)  # Move to incident
+                inc.assigned = True
+
+                # Save assignment
+                assignments.append((nearest_vehicle.id, inc.id))
+                response_times.append(min_dist)
+
+                # Simulate that after handling incident, vehicle is free again
+                nearest_vehicle.available = True
+        
+        return assignments, response_times
+
+
+# ------------------------------------------------------
+# Simulation Environment
+# ------------------------------------------------------
+
+def generate_random_vehicles(n):
+    """Create n vehicles at random map coordinates."""
+    return [EmergencyVehicle(i, random.randint(0, 100), random.randint(0, 100)) 
+            for i in range(n)]
+
+
+def generate_random_incidents(n):
+    """Create n incidents at random map coordinates."""
+    return [Incident(i, random.randint(0, 100), random.randint(0, 100)) 
+            for i in range(n)]
+
+
+# ------------------------------------------------------
+# Run the Simulation
+# ------------------------------------------------------
+
+def run_simulation(num_vehicles=5, num_incidents=20):
+    # Generate random vehicles and incidents
+    vehicles = generate_random_vehicles(num_vehicles)
+    incidents = generate_random_incidents(num_incidents)
+    
+    # Dispatcher agent
+    dispatcher = DispatcherAgent()
+    
+    # Assign vehicles to incidents
+    assignments, response_times = dispatcher.assign_vehicle(vehicles, incidents)
+    
+    # Calculate average response time
+    average_response_time = sum(response_times) / len(response_times)
+    
+    # Print assignments
+    print("\n🚓 Vehicle Assignments:")
+    for v, inc in assignments:
+        print(f"Vehicle {v} → Incident {inc}")
+
+    print(f"\n📊 Average Response Time: {average_response_time:.2f} units\n")
+
+    return response_times, average_response_time
+
+
+# ------------------------------------------------------
+# Visualization (Graph)
+# ------------------------------------------------------
+
+def plot_results(response_times):
+    """Plot response time for each incident."""
+    plt.figure(figsize=(10,5))
+    plt.plot(response_times, marker='o')
+    plt.title("Response Time per Incident (Greedy Dispatcher)")
+    plt.xlabel("Incident Number")
+    plt.ylabel("Response Time (Distance)")
+    plt.grid(True)
+    plt.show()
+
+
+# ------------------------------------------------------
+# Main Execution
+# ------------------------------------------------------
+
+if __name__ == "__main__":
+    # Run simulation with 6 vehicles and 25 incidents
+    rt, avg = run_simulation(num_vehicles=6, num_incidents=25)
+    
+    # Plot the results
+    plot_results(rt)
